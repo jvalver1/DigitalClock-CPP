@@ -6,6 +6,8 @@
 #include <vector>
 #include <algorithm>
 #include <iostream>
+#include <cmath>
+#include <cstdint> // <--- REQUIRED for std::uint8_t
 
 #include "FontData.h"
 
@@ -28,6 +30,41 @@ std::string getCurrentDate() {
     return std::string(buffer);
 }
 
+// --- ICON GENERATOR ---
+void setAppIcon(sf::RenderWindow& window) {
+    const unsigned int w = 32;
+    const unsigned int h = 32;
+
+    // FIX: Use std::uint8_t instead of sf::Uint8
+    std::vector<std::uint8_t> pixels(w * h * 4, 0);
+
+    for (unsigned int y = 0; y < h; ++y) {
+        for (unsigned int x = 0; x < w; ++x) {
+            unsigned int index = (y * w + x) * 4;
+
+            float dx = x - 15.5f;
+            float dy = y - 15.5f;
+            float dist = std::sqrt(dx*dx + dy*dy);
+
+            if (dist < 14.0f && dist > 10.0f) {
+                pixels[index]     = 0;   // R
+                pixels[index + 1] = 243; // G
+                pixels[index + 2] = 255; // B
+                pixels[index + 3] = 255; // Alpha
+            }
+            else if (dist < 4.0f) {
+                pixels[index]     = 0;
+                pixels[index + 1] = 243;
+                pixels[index + 2] = 255;
+                pixels[index + 3] = 255;
+            }
+        }
+    }
+
+    // Apply icon
+    window.setIcon({w, h}, pixels.data());
+}
+
 void updateLayout(sf::Vector2u windowSize,
                   std::vector<sf::Text>& digits,
                   std::vector<sf::Text>& colons,
@@ -36,8 +73,6 @@ void updateLayout(sf::Vector2u windowSize,
     float w = static_cast<float>(windowSize.x);
     float h = static_cast<float>(windowSize.y);
 
-    // 1. VIRTUAL BOX LOGIC
-    // Aspect Ratio 5.5 keeps the digits nicely spaced
     float targetAspectRatio = 5.5f;
 
     float availableW = w * 0.9f;
@@ -54,23 +89,17 @@ void updateLayout(sf::Vector2u windowSize,
     }
 
     float boxStartX = (w - boxW) / 2.0f;
-
-    // Vertical Adjustment: Move up by 10% of window height
     float boxStartY = ((h - boxH) / 2.0f) - (h * 0.1f);
 
-    // 2. FONT SIZE
     unsigned int fontSize = static_cast<unsigned int>(boxH);
     if (fontSize < 10) fontSize = 10;
 
-    // 3. SLOT MATH
     float unitWidth = boxW / 7.0f;
     float digitSlotWidth = unitWidth;
     float colonSlotWidth = unitWidth * 0.5f;
 
-    // 4. POSITION DIGITS
     float currentX = boxStartX;
 
-    // H1, H2
     for(int i = 0; i < 2; i++) {
         digits[i].setCharacterSize(fontSize);
         auto bounds = digits[i].getLocalBounds();
@@ -80,7 +109,6 @@ void updateLayout(sf::Vector2u windowSize,
         currentX += digitSlotWidth;
     }
 
-    // Colon 1
     colons[0].setCharacterSize(fontSize);
     auto c1Bounds = colons[0].getLocalBounds();
     float c1Offset = (colonSlotWidth - c1Bounds.size.x) / 2.0f;
@@ -88,7 +116,6 @@ void updateLayout(sf::Vector2u windowSize,
     colons[0].setPosition({currentX + c1Offset, boxStartY + c1Y - (boxH * 0.2f)});
     currentX += colonSlotWidth;
 
-    // M1, M2
     for(int i = 2; i < 4; i++) {
         digits[i].setCharacterSize(fontSize);
         auto bounds = digits[i].getLocalBounds();
@@ -98,7 +125,6 @@ void updateLayout(sf::Vector2u windowSize,
         currentX += digitSlotWidth;
     }
 
-    // Colon 2
     colons[1].setCharacterSize(fontSize);
     auto c2Bounds = colons[1].getLocalBounds();
     float c2Offset = (colonSlotWidth - c2Bounds.size.x) / 2.0f;
@@ -106,7 +132,6 @@ void updateLayout(sf::Vector2u windowSize,
     colons[1].setPosition({currentX + c2Offset, boxStartY + c2Y - (boxH * 0.2f)});
     currentX += colonSlotWidth;
 
-    // S1, S2
     for(int i = 4; i < 6; i++) {
         digits[i].setCharacterSize(fontSize);
         auto bounds = digits[i].getLocalBounds();
@@ -116,7 +141,6 @@ void updateLayout(sf::Vector2u windowSize,
         currentX += digitSlotWidth;
     }
 
-    // 5. DATE POSITION
     unsigned int dateSize = static_cast<unsigned int>(fontSize * 0.25f);
     if(dateSize < 10) dateSize = 10;
 
@@ -130,9 +154,10 @@ int main() {
     bool isFullscreen = false;
     sf::Vector2u windowedSize = {800u, 400u};
 
-    // Initial Creation (Windowed)
     sf::RenderWindow window(sf::VideoMode(windowedSize), "Digital Clock", sf::Style::Default, sf::State::Windowed);
     window.setFramerateLimit(60);
+
+    setAppIcon(window);
 
     sf::Font font;
     if (!font.openFromMemory(font_data, font_length)) {
@@ -159,7 +184,6 @@ int main() {
     sf::Text dateText(font, "Loading...", 24);
     dateText.setFillColor(sf::Color(0, 243, 255, 200));
 
-    // Initial Layout
     updateLayout(window.getSize(), digits, colons, dateText);
 
     while (window.isOpen()) {
@@ -176,10 +200,7 @@ int main() {
                 }
                 updateLayout(resize->size, digits, colons, dateText);
             }
-            // --- INPUT HANDLING ---
             else if (const auto* keyPress = event->getIf<sf::Event::KeyPressed>()) {
-
-                // Toggle Fullscreen (Alt + Enter)
                 if (keyPress->code == sf::Keyboard::Key::Enter && keyPress->alt) {
                     isFullscreen = !isFullscreen;
 
@@ -190,16 +211,18 @@ int main() {
                     else {
                         window.create(sf::VideoMode(windowedSize), "Digital Clock", sf::Style::Default, sf::State::Windowed);
                     }
+
                     window.setFramerateLimit(60);
+                    setAppIcon(window);
                     updateLayout(window.getSize(), digits, colons, dateText);
                 }
-
-                // Exit Fullscreen (ESC)
                 else if (keyPress->code == sf::Keyboard::Key::Escape) {
                     if (isFullscreen) {
                         isFullscreen = false;
                         window.create(sf::VideoMode(windowedSize), "Digital Clock", sf::Style::Default, sf::State::Windowed);
+
                         window.setFramerateLimit(60);
+                        setAppIcon(window);
                         updateLayout(window.getSize(), digits, colons, dateText);
                     }
                 }
@@ -212,7 +235,6 @@ int main() {
         }
         dateText.setString(getCurrentDate());
 
-        // Update layout every frame to ensure centering
         updateLayout(window.getSize(), digits, colons, dateText);
 
         window.clear(bgColor);

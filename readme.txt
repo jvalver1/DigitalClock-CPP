@@ -1,7 +1,3 @@
-Here is a professional `README.md` file tailored to your project. You can save this file as `README.md` in the root folder of your repository.
-
----
-
 # Digital Clock (C++ / SFML)
 
 A responsive, high-performance digital clock application built using **C++** and **SFML 3.0**. The clock features a responsive layout system that adapts to any window size, maintaining perfect digit spacing and aspect ratio without overlapping.
